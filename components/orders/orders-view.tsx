@@ -2,10 +2,9 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { InvoiceModal } from "@/components/orders/invoice-modal";
 import { OrderDrawer } from "@/components/orders/order-drawer";
-import { OrderRowActions } from "@/components/orders/order-row-actions";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ChevronRightIcon } from "@/components/ui/icons";
 import { FilterTabs } from "@/components/ui/filter-tabs";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
@@ -33,7 +32,6 @@ export function OrdersView() {
   const [dateRange, setDateRange] = useState<DateRangeValue>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [invoiceOrderId, setInvoiceOrderId] = useState<string | null>(null);
   const [dateCutoff, setDateCutoff] = useState<number | null>(null);
 
   function changeDateRange(value: DateRangeValue) {
@@ -42,7 +40,6 @@ export function OrdersView() {
     updateQuery({ page: 1 });
   }
   const selected = selectedId ? (state.orders.find((o) => o.id === selectedId) ?? null) : null;
-  const invoiceOrder = invoiceOrderId ? (state.orders.find((o) => o.id === invoiceOrderId) ?? null) : null;
 
   function updateQuery(next: { status?: string; page?: number }) {
     const params = new URLSearchParams(searchParams.toString());
@@ -185,10 +182,14 @@ export function OrdersView() {
                         />
                       </td>
                       <td className="px-4 py-3">
-                        <OrderRowActions
-                          onView={() => setSelectedId(order.id)}
-                          onDownloadInvoice={() => setInvoiceOrderId(order.id)}
-                        />
+                        <button
+                          type="button"
+                          className="text-ink transition hover:translate-x-0.5"
+                          aria-label={`Open ${order.id}`}
+                          onClick={() => setSelectedId(order.id)}
+                        >
+                          <ChevronRightIcon />
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -209,8 +210,6 @@ export function OrdersView() {
       <OrderDrawer open={createOpen} onClose={() => setCreateOpen(false)} />
 
       <OrderDrawer open={!!selected} order={selected} onClose={() => setSelectedId(null)} />
-
-      <InvoiceModal open={!!invoiceOrder} order={invoiceOrder} onClose={() => setInvoiceOrderId(null)} />
     </div>
   );
 }

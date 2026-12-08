@@ -16,9 +16,7 @@ import { ACCESS_MODULES, ACCESS_MODULE_LABELS, type AccessModule, type TeamMembe
 
 const PAGE_SIZE = 10;
 
-function maskPassword(password: string) {
-  return "•".repeat(Math.min(10, Math.max(6, password.length)));
-}
+const PASSWORD_MASK = "••••••••";
 
 function accessSummary(access: AccessModule[]) {
   if (access.length === ACCESS_MODULES.length) return "All";
@@ -106,7 +104,7 @@ export function RolesView() {
                     <td className="px-4 py-3 text-forest">{member.email}</td>
                     <td className="px-4 py-3 text-ink">{member.phone}</td>
                     <td className="px-4 py-3 font-mono text-ink/60" aria-label="Password hidden">
-                      {maskPassword(member.password)}
+                      {PASSWORD_MASK}
                     </td>
                     <td className="px-4 py-3 text-ink">{accessSummary(member.access)}</td>
                     <td className="px-4 py-3">
@@ -172,7 +170,7 @@ function UserDrawerForm({ member, onClose }: { member?: TeamMember | null; onClo
   const [name, setName] = useState(member?.name ?? "");
   const [email, setEmail] = useState(member?.email ?? "");
   const [phone, setPhone] = useState(member?.phone ?? "");
-  const [password, setPassword] = useState(member?.password ?? "");
+  const [password, setPassword] = useState("");
   const [access, setAccess] = useState<AccessModule[]>(member?.access ?? ["orders"]);
   const [active, setActive] = useState(member?.active ?? true);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -192,7 +190,9 @@ function UserDrawerForm({ member, onClose }: { member?: TeamMember | null; onClo
     if (!name.trim()) next.name = "Name is required";
     if (!email.trim()) next.email = "Email is required";
     if (!phone.trim()) next.phone = "Phone number is required";
-    if (!password.trim() || password.trim().length < 6) next.password = "At least 6 characters";
+    if (editing ? password.trim().length > 0 && password.trim().length < 6 : password.trim().length < 6) {
+      next.password = editing ? "At least 6 characters" : "Password is required (6+ characters)";
+    }
     if (!access.length) next.access = "Pick at least one access area";
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -224,16 +224,15 @@ function UserDrawerForm({ member, onClose }: { member?: TeamMember | null; onClo
       name: name.trim(),
       email: email.trim(),
       phone: phone.trim(),
-      password: password.trim(),
       access,
       active,
     };
 
     if (editing && member) {
-      updateTeamMember(member.id, payload);
+      updateTeamMember(member.id, payload, password.trim() || undefined);
       pushToast("User updated");
     } else {
-      addTeamMember(payload);
+      addTeamMember(payload, password.trim());
       pushToast("User added");
     }
     onClose();
@@ -273,7 +272,14 @@ function UserDrawerForm({ member, onClose }: { member?: TeamMember | null; onClo
           <TextInput label="Phone Number" required value={phone} onChange={setPhone} error={errors.phone} />
         </div>
         <div className="grid grid-cols-2 gap-4">
-          <PasswordInput label="Password" required value={password} onChange={setPassword} error={errors.password} />
+          <PasswordInput
+            label={editing ? "New Password" : "Password"}
+            placeholder={editing ? "Leave blank to keep current password" : undefined}
+            required={!editing}
+            value={password}
+            onChange={setPassword}
+            error={errors.password}
+          />
           <SelectField
             label="Activity"
             value={active ? "active" : "inactive"}

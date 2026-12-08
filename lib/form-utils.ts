@@ -66,8 +66,92 @@ export function parseMoney(value: string | number) {
   return Number.isFinite(n) ? n : 0;
 }
 
+const BENGALI_CHAR_MAP: Record<string, string> = {
+  "০": "0",
+  "১": "1",
+  "২": "2",
+  "৩": "3",
+  "৪": "4",
+  "৫": "5",
+  "৬": "6",
+  "৭": "7",
+  "৮": "8",
+  "৯": "9",
+  "অ": "o",
+  "আ": "a",
+  "ই": "i",
+  "ঈ": "i",
+  "উ": "u",
+  "ঊ": "u",
+  "ঋ": "ri",
+  "এ": "e",
+  "ঐ": "oi",
+  "ও": "o",
+  "ঔ": "ou",
+  "ক": "k",
+  "খ": "kh",
+  "গ": "g",
+  "ঘ": "gh",
+  "ঙ": "ng",
+  "চ": "ch",
+  "ছ": "chh",
+  "জ": "j",
+  "ঝ": "jh",
+  "ঞ": "n",
+  "ট": "t",
+  "ঠ": "th",
+  "ড": "d",
+  "ঢ": "dh",
+  "ণ": "n",
+  "ত": "t",
+  "থ": "th",
+  "দ": "d",
+  "ধ": "dh",
+  "ন": "n",
+  "প": "p",
+  "ফ": "f",
+  "ব": "b",
+  "ভ": "bh",
+  "ম": "m",
+  "য": "j",
+  "র": "r",
+  "ল": "l",
+  "শ": "sh",
+  "ষ": "sh",
+  "স": "s",
+  "হ": "h",
+  "ড়": "r",
+  "ঢ়": "rh",
+  "য়": "y",
+  "ৎ": "t",
+  "ং": "ng",
+  "ঃ": "h",
+  "ঁ": "n",
+  "া": "a",
+  "ি": "i",
+  "ী": "i",
+  "ু": "u",
+  "ূ": "u",
+  "ৃ": "ri",
+  "ে": "e",
+  "ৈ": "oi",
+  "ো": "o",
+  "ৌ": "ou",
+  "্": "",
+};
+
+/** Transliterate Bengali script/digits and accented Latin chars before building a URL slug so
+ * product names differing only in Bengali words or numbers (e.g. "২ পিস..." vs "৩ পিস...") stay distinct. */
+function transliterateForSlug(value: string) {
+  let out = "";
+  for (const ch of value.normalize("NFC")) {
+    out += BENGALI_CHAR_MAP[ch] ?? ch;
+  }
+  return out.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+}
+
 export function slugify(value: string) {
-  return value
+  return transliterateForSlug(value)
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, "-")

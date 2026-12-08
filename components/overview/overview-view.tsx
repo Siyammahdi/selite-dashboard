@@ -111,37 +111,43 @@ export function OverviewView() {
               </Link>
             </div>
 
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="bg-stone text-left text-forest">
-                  <th className="px-3 py-2 font-normal">Product</th>
-                  <th className="px-2 py-2 font-normal">Revenue</th>
-                  <th className="px-2 py-2 font-normal">Units Sold</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tops.map((item) => (
-                  <tr key={item.id} className="border-b border-stone transition hover:bg-snow/70">
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-2">
-                        <Image
-                          src={item.image}
-                          alt=""
-                          width={28}
-                          height={28}
-                          className="size-7 rounded object-cover"
-                        />
-                        <span className="line-clamp-1 text-ink">{item.name}</span>
-                      </div>
-                    </td>
-                    <td className="px-2 py-2 whitespace-nowrap text-ink">
-                      {formatTaka(item.sellingPrice * item.unitsSold)}
-                    </td>
-                    <td className="px-2 py-2 text-ink">{item.unitsSold}</td>
+            {tops.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-stone p-4 text-center text-sm text-ink/60">
+                No sales yet — this fills in once real orders start coming through.
+              </p>
+            ) : (
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="bg-stone text-left text-forest">
+                    <th className="px-3 py-2 font-normal">Product</th>
+                    <th className="px-2 py-2 font-normal">Revenue</th>
+                    <th className="px-2 py-2 font-normal">Units Sold</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {tops.map((item) => (
+                    <tr key={item.id} className="border-b border-stone transition hover:bg-snow/70">
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <Image
+                            src={item.image}
+                            alt=""
+                            width={28}
+                            height={28}
+                            className="size-7 rounded object-cover"
+                          />
+                          <span className="line-clamp-1 text-ink">{item.name}</span>
+                        </div>
+                      </td>
+                      <td className="px-2 py-2 whitespace-nowrap text-ink">
+                        {formatTaka(item.sellingPrice * item.unitsSold)}
+                      </td>
+                      <td className="px-2 py-2 text-ink">{item.unitsSold}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </section>
         </div>
       </div>

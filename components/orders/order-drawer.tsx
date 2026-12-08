@@ -1,6 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { useMemo, useState } from "react";
+import { InvoiceModal } from "@/components/orders/invoice-modal";
 import { Drawer, DrawerActions } from "@/components/ui/drawer";
 import {
   DateInput,
@@ -10,7 +12,7 @@ import {
   TextArea,
   TextInput,
 } from "@/components/ui/form-fields";
-import { PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { InfoIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import {
   dateInputFromIso,
   isoFromDateInput,
@@ -123,7 +125,9 @@ function OrderDrawerForm({
   const [address, setAddress] = useState(order?.address ?? "");
   const [notes, setNotes] = useState(order?.notes ?? "");
   const [lines, setLines] = useState<LineDraft[]>(() => initialLines(order, products));
+  const [imagePreviewKey, setImagePreviewKey] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
 
   const builtItems = useMemo(() => {
     const items: OrderItem[] = [];
@@ -150,8 +154,7 @@ function OrderDrawerForm({
     const next: Record<string, string> = {};
     if (!customer.trim()) next.customer = "Customer name is required";
     if (!phone.trim()) next.phone = "Phone number is required";
-    if (!email.trim()) next.email = "Email is required";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) next.email = "Enter a valid email";
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) next.email = "Enter a valid email";
     if (!address.trim()) next.address = "Delivery address is required";
     if (!builtItems.length) next.items = "Add at least one catalog item";
     setErrors(next);
@@ -173,7 +176,7 @@ function OrderDrawerForm({
       createdAt: isoFromDateInput(orderDate),
       customer: customer.trim(),
       phone: phone.trim(),
-      email: email.trim(),
+      email: email.trim() || undefined,
       address: address.trim(),
       zone: deliveryCharge >= 100 ? "outside" : "inside",
       category,
@@ -217,24 +220,37 @@ function OrderDrawerForm({
   }, [products]);
 
   return (
+    <>
     <Drawer
       open
       title={editing ? `Edit Order #${order?.id}` : "Create New Order"}
       onClose={onClose}
       footer={
-        <DrawerActions
-          onSave={handleSave}
-          onCancel={onClose}
-          onDelete={editing ? handleDelete : undefined}
-          saveLabel={editing ? "Save Change" : "Create Order"}
-          deleteLabel="Delete Order"
-        />
+        <div className="flex flex-col gap-3">
+          {editing ? (
+            <button
+              type="button"
+              onClick={() => setInvoiceOpen(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-stone px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-forest hover:bg-snow"
+            >
+              <Image src="/icons/download.svg" alt="" width={20} height={20} className="size-5" />
+              Download Invoice
+            </button>
+          ) : null}
+          <DrawerActions
+            onSave={handleSave}
+            onCancel={onClose}
+            onDelete={editing ? handleDelete : undefined}
+            saveLabel={editing ? "Save Change" : "Create Order"}
+            deleteLabel="Delete Order"
+          />
+        </div>
       }
     >
       <div className="flex flex-col gap-2 pb-4">
         <TextInput label="Customer name" required value={customer} onChange={setCustomer} error={errors.customer} />
         <TextInput label="Phone number" required value={phone} onChange={setPhone} error={errors.phone} />
-        <TextInput label="Email" required type="email" value={email} onChange={setEmail} error={errors.email} />
+        <TextInput label="Email" type="email" value={email} onChange={setEmail} error={errors.email} />
 
         <div className="grid grid-cols-2 gap-2">
           <DateInput label="Order date" value={orderDate} onChange={setOrderDate} />
@@ -247,40 +263,70 @@ function OrderDrawerForm({
         </div>
 
         <div className="flex flex-col gap-2 rounded-md border border-stone/70 p-2">
-          {lines.map((line, index) => (
-            <div key={line.key} className="grid grid-cols-[minmax(0,1fr)_96px_auto] items-end gap-2">
-              <SelectField
-                className="min-w-0"
-                label={index === 0 ? "Item name" : `Item ${index + 1}`}
-                value={line.productId}
-                onChange={(productId) =>
-                  setLines((prev) => prev.map((l) => (l.key === line.key ? { ...l, productId } : l)))
-                }
-                options={
-                  productOptions.length
-                    ? productOptions
-                    : [{ value: "", label: "No products available" }]
-                }
-              />
-              <QuantityStepper
-                label="Quantity"
-                min={1}
-                value={line.quantity}
-                onChange={(quantity) =>
-                  setLines((prev) => prev.map((l) => (l.key === line.key ? { ...l, quantity } : l)))
-                }
-              />
-              <button
-                type="button"
-                className="mb-2 text-ink/50 transition hover:text-[#d00036]"
-                aria-label="Remove item"
-                disabled={lines.length === 1}
-                onClick={() => setLines((prev) => prev.filter((l) => l.key !== line.key))}
-              >
-                <TrashIcon />
-              </button>
-            </div>
-          ))}
+          {lines.map((line, index) => {
+            const selectedProduct = products.find((p) => String(p.id) === line.productId);
+            const previewOpen = imagePreviewKey === line.key;
+            return (
+              <div key={line.key} className="flex flex-col gap-2">
+                <div className="grid grid-cols-[minmax(0,1fr)_96px_auto] items-end gap-2">
+                  <SelectField
+                    className="min-w-0"
+                    label={index === 0 ? "Item name" : `Item ${index + 1}`}
+                    value={line.productId}
+                    onChange={(productId) =>
+                      setLines((prev) => prev.map((l) => (l.key === line.key ? { ...l, productId } : l)))
+                    }
+                    options={
+                      productOptions.length
+                        ? productOptions
+                        : [{ value: "", label: "No products available" }]
+                    }
+                  />
+                  <QuantityStepper
+                    label="Quantity"
+                    min={1}
+                    value={line.quantity}
+                    onChange={(quantity) =>
+                      setLines((prev) => prev.map((l) => (l.key === line.key ? { ...l, quantity } : l)))
+                    }
+                  />
+                  <div className="mb-2 flex items-center gap-2">
+                    <button
+                      type="button"
+                      className={`transition hover:text-forest ${previewOpen ? "text-forest" : "text-ink/50"}`}
+                      aria-label="Show product image"
+                      aria-pressed={previewOpen}
+                      disabled={!selectedProduct}
+                      onClick={() => setImagePreviewKey((prev) => (prev === line.key ? null : line.key))}
+                    >
+                      <InfoIcon className="size-5" />
+                    </button>
+                    <button
+                      type="button"
+                      className="text-ink/50 transition hover:text-[#d00036]"
+                      aria-label="Remove item"
+                      disabled={lines.length === 1}
+                      onClick={() => setLines((prev) => prev.filter((l) => l.key !== line.key))}
+                    >
+                      <TrashIcon />
+                    </button>
+                  </div>
+                </div>
+                {previewOpen && selectedProduct ? (
+                  <div className="flex items-center gap-3 rounded-md bg-snow p-2">
+                    <Image
+                      src={selectedProduct.image}
+                      alt=""
+                      width={56}
+                      height={56}
+                      className="size-14 shrink-0 rounded object-cover"
+                    />
+                    <span className="min-w-0 truncate text-sm text-ink">{selectedProduct.name}</span>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
           {errors.items ? <p className="text-xs text-[#d00036]">{errors.items}</p> : null}
           <button
             type="button"
@@ -350,6 +396,10 @@ function OrderDrawerForm({
         <TextArea label="Internal notes" rows={3} value={notes} onChange={setNotes} />
       </div>
     </Drawer>
+    {editing ? (
+      <InvoiceModal open={invoiceOpen} order={order ?? null} onClose={() => setInvoiceOpen(false)} />
+    ) : null}
+    </>
   );
 }
 

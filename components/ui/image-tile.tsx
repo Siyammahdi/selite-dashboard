@@ -3,16 +3,42 @@
 import { useRef } from "react";
 import { CloseIcon, ImageUploadIcon } from "@/components/ui/icons";
 
-export function readFileAsDataUrl(file: File): Promise<string> {
+const MAX_DIMENSION = 1280;
+const JPEG_QUALITY = 0.82;
+
+function readFileAsImage(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") resolve(reader.result);
-      else reject(new Error("Could not read file"));
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
     };
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Could not read file"));
+    };
+    img.src = url;
   });
+}
+
+/** Downscales and re-encodes the picked image to a reasonable size before it's stored as a
+ * data URL — an unresized phone photo can be several megabytes, well past the server action
+ * body-size limit, which is what made uploads fail intermittently depending on photo size. */
+export async function readFileAsDataUrl(file: File): Promise<string> {
+  const img = await readFileAsImage(file);
+  const scale = Math.min(1, MAX_DIMENSION / Math.max(img.width, img.height));
+  const width = Math.max(1, Math.round(img.width * scale));
+  const height = Math.max(1, Math.round(img.height * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Could not process image");
+  ctx.drawImage(img, 0, 0, width, height);
+
+  return canvas.toDataURL("image/jpeg", JPEG_QUALITY);
 }
 
 export function ImageTile({

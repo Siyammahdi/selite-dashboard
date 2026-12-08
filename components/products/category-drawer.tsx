@@ -7,33 +7,49 @@ import { ImageTile } from "@/components/ui/image-tile";
 import { slugify } from "@/lib/form-utils";
 import { addCategory, deleteCategory, updateCategory, useDashboard } from "@/lib/stores/dashboard";
 import { pushToast } from "@/lib/stores/ui";
-import type { ProductCategory } from "@/lib/types";
+import { MAIN_CATEGORIES, type MainCategorySlug, type ProductCategory } from "@/lib/types";
 
 type CategoryDrawerProps = {
   open: boolean;
   category?: ProductCategory | null;
   onClose: () => void;
-  /** Called with the new category's slug right after it's created. */
-  onCreated?: (slug: string) => void;
+  /** Called with the new category right after it's created. */
+  onCreated?: (category: ProductCategory) => void;
+  /** Pre-selects the Main Category when adding a new sub-category from inside the product form,
+   * so it lands directly under whichever main category was already selected there. */
+  defaultMainCategory?: MainCategorySlug;
 };
 
-export function CategoryDrawer({ open, category, onClose, onCreated }: CategoryDrawerProps) {
+export function CategoryDrawer({ open, category, onClose, onCreated, defaultMainCategory }: CategoryDrawerProps) {
   if (!open) return null;
-  return <CategoryDrawerForm key={category?.slug ?? "create"} category={category} onClose={onClose} onCreated={onCreated} />;
+  return (
+    <CategoryDrawerForm
+      key={category?.slug ?? "create"}
+      category={category}
+      onClose={onClose}
+      onCreated={onCreated}
+      defaultMainCategory={defaultMainCategory}
+    />
+  );
 }
 
 function CategoryDrawerForm({
   category,
   onClose,
   onCreated,
+  defaultMainCategory,
 }: {
   category?: ProductCategory | null;
   onClose: () => void;
-  onCreated?: (slug: string) => void;
+  onCreated?: (category: ProductCategory) => void;
+  defaultMainCategory?: MainCategorySlug;
 }) {
   const { products, categories } = useDashboard();
   const editing = Boolean(category);
   const [name, setName] = useState(category?.name ?? "");
+  const [mainCategory, setMainCategory] = useState<MainCategorySlug>(
+    category?.mainCategory ?? defaultMainCategory ?? MAIN_CATEGORIES[0].slug,
+  );
   const [description, setDescription] = useState(category?.description ?? "");
   const [active, setActive] = useState(category?.active ?? true);
   const [image, setImage] = useState(category?.image ?? "");
@@ -43,14 +59,15 @@ function CategoryDrawerForm({
   function handleSave() {
     const trimmed = name.trim();
     if (!trimmed) {
-      setError("Category name is required");
-      pushToast("Category name is required", "error");
+      setError("Sub category name is required");
+      pushToast("Sub category name is required", "error");
       return;
     }
 
     if (editing && category) {
       updateCategory(category.slug, {
         name: trimmed,
+        mainCategory,
         description: description.trim(),
         active,
         image: image || undefined,
@@ -68,16 +85,18 @@ function CategoryDrawerForm({
       slug = `${baseSlug}-${n++}`;
     }
 
-    addCategory({
+    const created: ProductCategory = {
       slug,
       name: trimmed,
+      mainCategory,
       description: description.trim(),
       active,
       image: image || undefined,
       internalNotes: internalNotes.trim(),
-    });
+    };
+    addCategory(created);
     pushToast("Category added");
-    onCreated?.(slug);
+    onCreated?.(created);
     onClose();
   }
 
@@ -130,7 +149,13 @@ function CategoryDrawerForm({
       }
     >
       <div className="flex flex-col gap-3 pb-4">
-        <TextInput label="Category Name" required value={name} onChange={setName} error={error} />
+        <SelectField
+          label="Main Category"
+          value={mainCategory}
+          onChange={(v) => setMainCategory(v as MainCategorySlug)}
+          options={MAIN_CATEGORIES.map((c) => ({ value: c.slug, label: c.name }))}
+        />
+        <TextInput label="Sub Category name" required value={name} onChange={setName} error={error} />
         <TextArea label="Description" rows={4} value={description} onChange={setDescription} />
         <SelectField
           label="Activity Status"

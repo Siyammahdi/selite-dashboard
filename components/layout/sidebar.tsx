@@ -5,10 +5,17 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { navItems } from "@/lib/nav";
 import { setSidebarOpen, useUi } from "@/lib/stores/ui";
+import type { Session } from "@/lib/auth";
 
-export function Sidebar() {
+export function Sidebar({ session }: { session: Session }) {
   const pathname = usePathname();
   const { sidebarOpen } = useUi();
+  const visibleItems = navItems.filter((item) => {
+    if (session.isOwner) return true;
+    if (item.ownerOnly) return false;
+    if (item.module) return session.access.includes(item.module);
+    return true;
+  });
 
   return (
     <>
@@ -37,7 +44,7 @@ export function Sidebar() {
         </Link>
 
         <nav className="flex flex-col gap-2">
-          {navItems.map((item) => {
+          {visibleItems.map((item) => {
             const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
             return (
               <Link

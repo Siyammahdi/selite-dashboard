@@ -76,9 +76,10 @@ type TextAreaProps = {
   className?: string;
   /** Stretch to fill the height of a flex parent instead of sizing by `rows`. */
   fill?: boolean;
+  placeholder?: string;
 };
 
-export function TextArea({ label, value, onChange, required, error, rows = 4, className, fill }: TextAreaProps) {
+export function TextArea({ label, value, onChange, required, error, rows = 4, className, fill, placeholder }: TextAreaProps) {
   const id = useId();
   return (
     <FieldShell
@@ -92,6 +93,7 @@ export function TextArea({ label, value, onChange, required, error, rows = 4, cl
         id={id}
         value={value}
         rows={fill ? undefined : rows}
+        placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         className={`w-full rounded border border-stone bg-white px-3 py-2 text-sm text-ink outline-none transition focus:border-forest ${
           fill ? "h-full flex-1 resize-none" : "resize-y"
@@ -154,6 +156,7 @@ type SelectFieldProps = {
   className?: string;
   searchable?: boolean;
   placeholder?: string;
+  emptyMessage?: string;
   footerAction?: { label: string; onClick: () => void };
 };
 
@@ -169,6 +172,7 @@ export function SelectField({
   className,
   searchable,
   placeholder = "Select…",
+  emptyMessage,
   footerAction,
 }: SelectFieldProps) {
   const id = useId();
@@ -304,7 +308,9 @@ export function SelectField({
               style={{ maxHeight: footerAction ? pos.maxHeight - 56 : pos.maxHeight - (enableSearch ? 52 : 0) }}
             >
               {filtered.length === 0 ? (
-                <p className="px-3 py-2 text-sm text-ink/50">No matches</p>
+                <p className="px-3 py-2 text-sm text-ink/50">
+                  {options.length === 0 ? (emptyMessage ?? "No options available") : "No matches"}
+                </p>
               ) : (
                 filtered.map((opt, index) => {
                   const isSelected = opt.value === value;

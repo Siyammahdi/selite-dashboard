@@ -29,34 +29,26 @@ export function overviewStats(state: DashboardState) {
     {
       label: "Total Revenue",
       value: formatTaka(revenue),
-      delta: "12%",
-      hint: "vs last month",
+      hint: "all-time, excluding cancelled & returns",
       tone: "butter" as const,
-      showArrow: true,
     },
     {
       label: "Total Orders",
       value: String(state.orders.length),
-      delta: "12%",
-      hint: "vs last month",
+      hint: "all-time total",
       tone: "lime" as const,
-      showArrow: true,
     },
     {
       label: "Total Products",
       value: String(state.products.length),
-      delta: "12%",
       hint: "active catalog models",
       tone: "aqua" as const,
-      showArrow: false,
     },
     {
       label: "Orders Delivered",
       value: String(delivered),
-      delta: "12%",
       hint: "completed fulfillments",
       tone: "lilac" as const,
-      showArrow: true,
     },
   ];
 }
@@ -88,7 +80,10 @@ export function alertSummary(orders: AdminOrder[], products: AdminProduct[]) {
 }
 
 export function topSelling(products: AdminProduct[], limit = 5) {
-  return [...products].sort((a, b) => b.unitsSold - a.unitsSold).slice(0, limit);
+  return [...products]
+    .filter((p) => p.unitsSold > 0)
+    .sort((a, b) => b.unitsSold - a.unitsSold)
+    .slice(0, limit);
 }
 
 export function financeTotals(state: DashboardState) {

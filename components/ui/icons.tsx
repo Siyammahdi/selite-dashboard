@@ -107,6 +107,16 @@ export function TrashIcon({ className = "size-5" }: IconProps) {
   );
 }
 
+export function InfoIcon({ className = "size-5" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden className={className}>
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M12 11v5.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="12" cy="7.75" r="1" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function CheckIcon({ className = "size-3" }: IconProps) {
   return (
     <svg viewBox="0 0 12 10" fill="none" aria-hidden className={className}>

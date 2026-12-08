@@ -19,7 +19,11 @@ import { formatAmount } from "@/lib/format";
 import { isLowStock, paginate } from "@/lib/metrics";
 import { setProductActive, useDashboard } from "@/lib/stores/dashboard";
 import { pushToast } from "@/lib/stores/ui";
-import type { ProductCategory } from "@/lib/types";
+import { MAIN_CATEGORIES, type AdminProduct, type ProductCategory } from "@/lib/types";
+
+function mainCategoryLabel(slug: string) {
+  return MAIN_CATEGORIES.find((c) => c.slug === slug)?.name ?? slug;
+}
 
 const PAGE_SIZE = 10;
 
@@ -69,6 +73,7 @@ export function ProductsView() {
       list = list.filter(
         (p) =>
           p.name.toLowerCase().includes(q) ||
+          p.baseName.toLowerCase().includes(q) ||
           p.categoryLabel.toLowerCase().includes(q) ||
           p.code.toLowerCase().includes(q),
       );
@@ -76,7 +81,31 @@ export function ProductsView() {
     return list;
   }, [state.products, stockFilter, categoryFilter, query]);
 
-  const paged = paginate(filteredProducts, page, PAGE_SIZE);
+  // One row per product, not per color — every variant sharing a `variantGroup` collapses into a
+  // single card (price/category/active are already kept identical across them server-side).
+  const productGroups = useMemo(() => {
+    const byGroup = new Map<string, AdminProduct[]>();
+    for (const p of filteredProducts) {
+      const key = p.variantGroup || `solo-${p.id}`;
+      const list = byGroup.get(key) ?? [];
+      list.push(p);
+      byGroup.set(key, list);
+    }
+    return Array.from(byGroup.values()).map((variants) => {
+      const sorted = [...variants].sort((a, b) => a.id - b.id);
+      const primary = sorted[0];
+      return {
+        key: primary.variantGroup || `solo-${primary.id}`,
+        primary,
+        variants: sorted,
+        stock: sorted.reduce((sum, p) => sum + p.stock, 0),
+        unitsSold: sorted.reduce((sum, p) => sum + p.unitsSold, 0),
+        active: sorted.some((p) => p.active),
+      };
+    });
+  }, [filteredProducts]);
+
+  const paged = paginate(productGroups, page, PAGE_SIZE);
 
   const categoryFilterOptions = state.categories.map((cat) => ({
     value: cat.slug,
@@ -189,37 +218,42 @@ export function ProductsView() {
                   </tr>
                 </thead>
                 <tbody>
-                  {paged.items.map((product) => (
-                    <tr key={product.id} className="border-t border-stone transition hover:bg-snow/80">
+                  {paged.items.map((group) => (
+                    <tr key={group.key} className="border-t border-stone transition hover:bg-snow/80">
                       <td className="px-4 py-3">
                         <div className="flex max-w-[280px] items-center gap-2">
                           <Image
-                            src={product.image}
+                            src={group.primary.image}
                             alt=""
                             width={36}
                             height={36}
                             className="size-9 rounded object-cover"
                           />
-                          <span className="line-clamp-2 text-ink">{product.name}</span>
+                          <span className="line-clamp-2 text-ink">{group.primary.baseName || group.primary.name}</span>
+                          {group.variants.length > 1 ? (
+                            <span className="shrink-0 rounded-full bg-stone px-2 py-0.5 text-xs font-medium text-ink/70">
+                              {group.variants.length} colors
+                            </span>
+                          ) : null}
                         </div>
                       </td>
-                      <td className="px-4 py-3 font-semibold text-ink">{product.categoryLabel}</td>
+                      <td className="px-4 py-3 font-semibold text-ink">{group.primary.categoryLabel}</td>
                       <td
                         className={`px-4 py-3 font-semibold ${
-                          product.stock <= (product.lowStockThreshold ?? 5) ? "text-flame" : "text-ink"
+                          group.variants.some((p) => p.stock <= (p.lowStockThreshold ?? 5)) ? "text-flame" : "text-ink"
                         }`}
                       >
-                        {product.stock}
+                        {group.stock}
                       </td>
-                      <td className="px-4 py-3 text-ink">{product.unitsSold}</td>
-                      <td className="px-4 py-3 text-ink">{formatAmount(product.sellingPrice)}</td>
-                      <td className="px-4 py-3 text-ink">{formatAmount(product.purchasePrice)}</td>
+                      <td className="px-4 py-3 text-ink">{group.unitsSold}</td>
+                      <td className="px-4 py-3 text-ink">{formatAmount(group.primary.sellingPrice)}</td>
+                      <td className="px-4 py-3 text-ink">{formatAmount(group.primary.purchasePrice)}</td>
                       <td className="px-4 py-3">
                         <Toggle
-                          checked={product.active}
-                          label={`Toggle ${product.name}`}
+                          checked={group.active}
+                          label={`Toggle ${group.primary.baseName || group.primary.name}`}
                           onChange={(next) => {
-                            setProductActive(product.id, next);
+                            setProductActive(group.primary.id, next);
                             pushToast(next ? "Product activated" : "Product deactivated", "info");
                           }}
                         />
@@ -228,8 +262,8 @@ export function ProductsView() {
                         <button
                           type="button"
                           className="text-ink transition hover:translate-x-0.5"
-                          aria-label={`Open ${product.name}`}
-                          onClick={() => setSelectedId(product.id)}
+                          aria-label={`Open ${group.primary.baseName || group.primary.name}`}
+                          onClick={() => setSelectedId(group.primary.id)}
                         >
                           <ChevronRightIcon />
                         </button>
@@ -243,7 +277,7 @@ export function ProductsView() {
               page={paged.page}
               totalPages={paged.totalPages}
               onChange={(nextPage) => updateQuery({ page: nextPage })}
-              helper={`${paged.total} products · synced from Selite storefront catalog`}
+              helper={`${paged.total} product${paged.total === 1 ? "" : "s"} · synced from Selite storefront catalog`}
             />
           </>
           )
@@ -276,6 +310,7 @@ export function ProductsView() {
                   </span>
                 </div>
                 <div className="flex flex-col gap-1 p-3">
+                  <p className="text-xs font-medium tracking-wide text-ink/50 uppercase">{mainCategoryLabel(category.mainCategory)}</p>
                   <p className="font-semibold text-flame">{category.name}</p>
                   <p className="flex items-center gap-4 text-sm text-ink/70">
                     <span>Items-{count}</span>

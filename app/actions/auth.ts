@@ -2,7 +2,8 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { AUTH_COOKIE, isValidCredentials } from "@/lib/auth";
+import { verifyLogin } from "@/lib/auth";
+import { AUTH_COOKIE, signSession } from "@/lib/session";
 
 export type LoginState = {
   error?: string;
@@ -16,12 +17,13 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     return { error: "Email and password are required." };
   }
 
-  if (!isValidCredentials(email, password)) {
+  const sub = await verifyLogin(email, password);
+  if (!sub) {
     return { error: "Invalid email or password." };
   }
 
   const jar = await cookies();
-  jar.set(AUTH_COOKIE, "1", {
+  jar.set(AUTH_COOKIE, signSession({ sub }), {
     httpOnly: true,
     sameSite: "lax",
     path: "/",

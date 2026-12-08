@@ -37,7 +37,7 @@ export function InvoiceModal({ open, order, onClose }: InvoiceModalProps) {
 
         <div className="print-only animate-scale-in flex flex-col gap-6 rounded-lg bg-white p-8 text-ink shadow-2xl print:rounded-none print:p-10 print:shadow-none">
           <div className="flex items-start justify-between gap-4">
-            <Image src="/icons/logo-sidebar.svg" alt="Selite Lifestyle" width={113} height={41} />
+            <Image src="/icons/logo-dark.svg" alt="Selite Lifestyle" width={113} height={41} />
             <div className="text-right text-sm">
               <p>
                 <span className="font-bold">Invoice No: </span>#{order.id}
@@ -73,8 +73,8 @@ export function InvoiceModal({ open, order, onClose }: InvoiceModalProps) {
               </tr>
             </thead>
             <tbody>
-              {order.items.map((item) => (
-                <tr key={item.id} className="border-b border-ink">
+              {order.items.map((item, idx) => (
+                <tr key={`${item.id}-${idx}`} className="border-b border-ink">
                   <td className="px-3 py-2.5">{item.name}</td>
                   <td className="border-l border-ink px-3 py-2.5">
                     {item.quantity} x {formatAmount(item.price)} Tk

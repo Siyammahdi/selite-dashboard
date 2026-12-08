@@ -4,10 +4,11 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { logoutAction } from "@/app/actions/auth";
+import type { Session } from "@/lib/auth";
 import { pageTitles } from "@/lib/nav";
 import { toggleSidebar } from "@/lib/stores/ui";
 
-export function Topbar() {
+export function Topbar({ session }: { session: Session }) {
   const pathname = usePathname();
   const title = pageTitles[pathname] ?? "Dashboard";
   const [menuOpen, setMenuOpen] = useState(false);
@@ -61,8 +62,8 @@ export function Topbar() {
         {menuOpen ? (
           <div className="animate-scale-in absolute right-0 mt-2 w-52 overflow-hidden rounded-lg border border-stone bg-white shadow-lg">
             <div className="border-b border-stone px-3 py-2">
-              <p className="text-sm font-semibold text-ink">Admin</p>
-              <p className="text-xs text-ink/60">admin@selitelifestyle.com</p>
+              <p className="text-sm font-semibold text-ink">{session.name}</p>
+              <p className="text-xs text-ink/60">{session.email}</p>
             </div>
             <button
               type="button"

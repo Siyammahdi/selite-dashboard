@@ -3,7 +3,6 @@
 import Image from "next/image";
 import { useActionState } from "react";
 import { loginAction, type LoginState } from "@/app/actions/auth";
-import { DEMO_EMAIL, DEMO_PASSWORD } from "@/lib/auth";
 
 const initial: LoginState = {};
 
@@ -39,7 +38,6 @@ export default function LoginPage() {
                   type="email"
                   name="email"
                   required
-                  defaultValue={DEMO_EMAIL}
                   autoComplete="username"
                   className="h-[42px] rounded border border-stone bg-white px-3 text-ink outline-none transition focus:ring-2 focus:ring-flame/40"
                 />
@@ -50,7 +48,6 @@ export default function LoginPage() {
                   type="password"
                   name="password"
                   required
-                  defaultValue={DEMO_PASSWORD}
                   autoComplete="current-password"
                   className="h-[42px] rounded border border-stone bg-white px-3 text-ink outline-none transition focus:ring-2 focus:ring-flame/40"
                 />
@@ -59,11 +56,7 @@ export default function LoginPage() {
 
             {state.error ? (
               <p className="animate-fade-in rounded-md bg-white/10 px-3 py-2 text-sm text-[#ffd2c2]">{state.error}</p>
-            ) : (
-              <p className="text-xs text-white/70">
-                Demo access: {DEMO_EMAIL} / {DEMO_PASSWORD}
-              </p>
-            )}
+            ) : null}
 
             <button
               type="submit"
