@@ -25,9 +25,9 @@ function readFileAsImage(file: File): Promise<HTMLImageElement> {
 /** Downscales and re-encodes the picked image to a reasonable size before it's stored as a
  * data URL — an unresized phone photo can be several megabytes, well past the server action
  * body-size limit, which is what made uploads fail intermittently depending on photo size. */
-export async function readFileAsDataUrl(file: File): Promise<string> {
+export async function readFileAsDataUrl(file: File, maxDimension = MAX_DIMENSION): Promise<string> {
   const img = await readFileAsImage(file);
-  const scale = Math.min(1, MAX_DIMENSION / Math.max(img.width, img.height));
+  const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
   const width = Math.max(1, Math.round(img.width * scale));
   const height = Math.max(1, Math.round(img.height * scale));
 
@@ -46,11 +46,13 @@ export function ImageTile({
   onPick,
   onRemove,
   label = "Upload Image",
+  maxDimension = MAX_DIMENSION,
 }: {
   src?: string;
   onPick: (dataUrl: string) => void;
   onRemove?: () => void;
   label?: string;
+  maxDimension?: number;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -58,7 +60,7 @@ export function ImageTile({
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    onPick(await readFileAsDataUrl(file));
+    onPick(await readFileAsDataUrl(file, maxDimension));
   }
 
   if (src) {

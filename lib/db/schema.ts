@@ -78,6 +78,7 @@ export const orders = mysqlTable("orders", {
   paymentMethod: varchar("payment_method", { length: 64 }),
   notes: text("notes"),
   subtotal: int("subtotal").notNull(),
+  discount: int("discount").notNull().default(0),
   deliveryCharge: int("delivery_charge").notNull(),
 });
 

@@ -72,6 +72,7 @@ function toAdminOrder(
     paymentMethod: (row.paymentMethod ?? undefined) as AdminOrder["paymentMethod"],
     notes: row.notes ?? undefined,
     subtotal: row.subtotal,
+    discount: row.discount ?? 0,
     deliveryCharge: row.deliveryCharge,
     items: items.map(
       (i): OrderItem => ({
@@ -142,7 +143,12 @@ export async function getDashboardState(session: Session): Promise<DashboardStat
 
   const orders: AdminOrder[] = orderRows
     .map((o) => toAdminOrder(o, itemsByOrder.get(o.id) ?? []))
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    .sort((a, b) => {
+      const seqA = /^SL-(\d+)$/i.exec(a.id)?.[1];
+      const seqB = /^SL-(\d+)$/i.exec(b.id)?.[1];
+      if (seqA && seqB) return Number(seqB) - Number(seqA);
+      return Date.parse(b.createdAt) - Date.parse(a.createdAt);
+    });
 
   const expenses: Expense[] = expenseRows.map((e) => ({
     id: e.id,

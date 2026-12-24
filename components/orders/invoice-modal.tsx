@@ -14,6 +14,7 @@ export function InvoiceModal({ open, order, onClose }: InvoiceModalProps) {
   if (!open || !order) return null;
   const orderDate = new Date(order.createdAt).toISOString().slice(0, 10);
   const deliveryCharge = Math.round(order.deliveryCharge);
+  const discount = Math.max(0, Math.round(order.discount ?? 0));
 
   return (
     <div className="animate-fade-in fixed inset-0 z-[90] flex justify-center overflow-y-auto bg-ink/60 p-4">
@@ -83,13 +84,19 @@ export function InvoiceModal({ open, order, onClose }: InvoiceModalProps) {
                 </tr>
               ))}
               <tr>
-                <td rowSpan={2} className="align-top px-3 py-2.5">
+                <td rowSpan={discount > 0 ? 3 : 2} className="align-top px-3 py-2.5">
                   Customer Note:
                   {order.notes ? <span className="mt-1 block text-ink/80">{order.notes}</span> : null}
                 </td>
                 <td className="border-t border-l border-ink px-3 py-2.5">Delivery Charge</td>
                 <td className="border-t border-l border-ink px-3 py-2.5">{formatAmount(order.deliveryCharge)} Tk</td>
               </tr>
+              {discount > 0 ? (
+                <tr>
+                  <td className="border-t border-l border-ink px-3 py-2.5">Discount</td>
+                  <td className="border-t border-l border-ink px-3 py-2.5">-{formatAmount(discount)} Tk</td>
+                </tr>
+              ) : null}
               <tr>
                 <td className="border-t border-l border-ink px-3 py-2.5 font-bold">Total</td>
                 <td className="border-t border-l border-ink px-3 py-2.5 font-bold">{formatAmount(order.amount)} Tk</td>

@@ -151,7 +151,11 @@ function ReviewCard({
         <div className="flex flex-col gap-1">
           <span className="text-sm text-ink">Person Image</span>
           <div className="w-[106px]">
-            <ImageTile src={review.image || undefined} onPick={(dataUrl) => onChange({ image: dataUrl })} />
+            <ImageTile
+              src={review.image || undefined}
+              maxDimension={256}
+              onPick={(dataUrl) => onChange({ image: dataUrl })}
+            />
           </div>
         </div>
         <button

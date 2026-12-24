@@ -119,6 +119,7 @@ function OrderDrawerForm({
   const [channel, setChannel] = useState<OrderChannel>(order?.channel ?? "Website");
   const [status, setStatus] = useState<OrderStatus>(order?.status ?? "New Order");
   const [shippingFee, setShippingFee] = useState(String(order?.deliveryCharge ?? 80));
+  const [discountAmount, setDiscountAmount] = useState(order?.discount ? String(order.discount) : "");
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>(order?.paymentStatus ?? "Unpaid");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(order?.paymentMethod ?? "COD");
   const [courier, setCourier] = useState(order?.courier ?? "Pathao");
@@ -147,8 +148,64 @@ function OrderDrawerForm({
   }, [lines, products]);
 
   const subtotal = builtItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const deliveryCharge = Math.max(0, parseMoney(shippingFee));
-  const total = subtotal + deliveryCharge;
+  const deliveryCharge = Math.max(0, Math.floor(parseMoney(shippingFee)));
+  const discount = Math.max(0, Math.floor(parseMoney(discountAmount)));
+  const total = Math.max(0, subtotal + deliveryCharge - discount);
+
+  const draftOrder = useMemo<AdminOrder>(
+    () => ({
+      id: order?.id ?? "PREVIEW",
+      createdAt:
+        editing && order && orderDate === dateInputFromIso(order.createdAt)
+          ? order.createdAt
+          : !editing && orderDate === todayInputValue()
+            ? new Date().toISOString()
+            : orderDate
+              ? isoFromDateInput(orderDate)
+              : new Date().toISOString(),
+      customer: customer.trim() || order?.customer || "",
+      phone: phone.trim() || order?.phone || "",
+      email: email.trim() || undefined,
+      address: address.trim() || order?.address || "",
+      zone: deliveryCharge >= 100 ? "outside" : "inside",
+      category:
+        builtItems[0]
+          ? (products.find((p) => p.id === builtItems[0]!.id)?.categoryLabel ?? order?.category ?? "General")
+          : (order?.category ?? "General"),
+      amount: total,
+      courier,
+      channel,
+      status,
+      paymentStatus,
+      paymentMethod,
+      notes: notes.trim(),
+      items: builtItems,
+      subtotal,
+      discount,
+      deliveryCharge,
+    }),
+    [
+      address,
+      builtItems,
+      channel,
+      courier,
+      customer,
+      deliveryCharge,
+      discount,
+      editing,
+      email,
+      notes,
+      order,
+      orderDate,
+      paymentMethod,
+      paymentStatus,
+      phone,
+      products,
+      status,
+      subtotal,
+      total,
+    ],
+  );
 
   function validate() {
     const next: Record<string, string> = {};
@@ -157,6 +214,7 @@ function OrderDrawerForm({
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) next.email = "Enter a valid email";
     if (!address.trim()) next.address = "Delivery address is required";
     if (!builtItems.length) next.items = "Add at least one catalog item";
+    if (discount > subtotal + deliveryCharge) next.discount = "Discount cannot exceed subtotal + shipping";
     setErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -167,29 +225,9 @@ function OrderDrawerForm({
       return;
     }
 
-    const category = builtItems[0]
-      ? (products.find((p) => p.id === builtItems[0]!.id)?.categoryLabel ?? "General")
-      : "General";
-
     const payload: AdminOrder = {
+      ...draftOrder,
       id: order?.id ?? `SL${Date.now().toString().slice(-8)}`,
-      createdAt: isoFromDateInput(orderDate),
-      customer: customer.trim(),
-      phone: phone.trim(),
-      email: email.trim() || undefined,
-      address: address.trim(),
-      zone: deliveryCharge >= 100 ? "outside" : "inside",
-      category,
-      amount: total,
-      courier,
-      channel,
-      status,
-      paymentStatus,
-      paymentMethod,
-      notes: notes.trim(),
-      items: builtItems,
-      subtotal,
-      deliveryCharge,
     };
 
     if (editing && order) {
@@ -227,7 +265,7 @@ function OrderDrawerForm({
       onClose={onClose}
       footer={
         <div className="flex flex-col gap-3">
-          {editing ? (
+          {editing || builtItems.length > 0 ? (
             <button
               type="button"
               onClick={() => setInvoiceOpen(true)}
@@ -360,6 +398,17 @@ function OrderDrawerForm({
 
         <div className="grid grid-cols-2 gap-2">
           <NumberInput label="Shipping Fee" min={0} value={shippingFee} onChange={setShippingFee} />
+          <NumberInput
+            label="Discount (Optional)"
+            min={0}
+            placeholder="0"
+            value={discountAmount}
+            onChange={setDiscountAmount}
+            error={errors.discount}
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <FieldReadonly label="Subtotal" value={formatTaka(subtotal)} />
           <FieldReadonly label="Total Amount" value={formatTaka(total)} />
         </div>
 
@@ -396,9 +445,7 @@ function OrderDrawerForm({
         <TextArea label="Internal notes" rows={3} value={notes} onChange={setNotes} />
       </div>
     </Drawer>
-    {editing ? (
-      <InvoiceModal open={invoiceOpen} order={order ?? null} onClose={() => setInvoiceOpen(false)} />
-    ) : null}
+    <InvoiceModal open={invoiceOpen} order={invoiceOpen ? draftOrder : null} onClose={() => setInvoiceOpen(false)} />
     </>
   );
 }

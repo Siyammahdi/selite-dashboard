@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { requireAccess } from "@/lib/auth";
 import { db, nextSequence } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
+import { persistDataUrlImage } from "@/lib/media-storage";
 import type { AdminOrder, OrderStatus } from "@/lib/types";
 
 /** Shared with the storefront's own checkout (same id_sequences counter, same DB) so every order —
@@ -16,6 +17,8 @@ async function nextOrderId() {
 export async function createOrder(order: AdminOrder) {
   await requireAccess("orders");
   const id = await nextOrderId();
+  const discount = Math.max(0, Math.floor(order.discount ?? 0));
+  const amount = Math.max(0, order.subtotal + order.deliveryCharge - discount);
   await db.transaction(async (tx) => {
     await tx.insert(schema.orders).values({
       id,
@@ -26,7 +29,7 @@ export async function createOrder(order: AdminOrder) {
       address: order.address,
       zone: order.zone,
       category: order.category,
-      amount: order.amount,
+      amount,
       courier: order.courier,
       channel: order.channel ?? null,
       status: order.status,
@@ -34,17 +37,21 @@ export async function createOrder(order: AdminOrder) {
       paymentMethod: order.paymentMethod ?? null,
       notes: order.notes ?? null,
       subtotal: order.subtotal,
+      discount,
       deliveryCharge: order.deliveryCharge,
     });
     if (order.items.length > 0) {
+      const normalizedImages = await Promise.all(
+        order.items.map((item) => (item.image ? persistDataUrlImage(item.image) : Promise.resolve(null))),
+      );
       await tx.insert(schema.orderItems).values(
-        order.items.map((item) => ({
+        order.items.map((item, idx) => ({
           orderId: id,
           productId: item.id || null,
           name: item.name,
           price: item.price,
           quantity: item.quantity,
-          image: item.image ?? null,
+          image: normalizedImages[idx] ?? null,
         })),
       );
     }
@@ -77,23 +84,37 @@ export async function patchOrder(id: string, patch: Partial<AdminOrder>) {
   if (patch.paymentMethod !== undefined) values.paymentMethod = patch.paymentMethod;
   if (patch.notes !== undefined) values.notes = patch.notes;
   if (patch.subtotal !== undefined) values.subtotal = patch.subtotal;
+  if (patch.discount !== undefined) values.discount = Math.max(0, Math.floor(patch.discount));
   if (patch.deliveryCharge !== undefined) values.deliveryCharge = patch.deliveryCharge;
 
   await db.transaction(async (tx) => {
+    if (patch.subtotal !== undefined || patch.deliveryCharge !== undefined || patch.discount !== undefined) {
+      const [current] = await tx.select().from(schema.orders).where(eq(schema.orders.id, id));
+      if (current) {
+        const nextSubtotal = patch.subtotal ?? current.subtotal;
+        const nextDelivery = patch.deliveryCharge ?? current.deliveryCharge;
+        const nextDiscount =
+          patch.discount !== undefined ? Math.max(0, Math.floor(patch.discount)) : current.discount;
+        values.amount = Math.max(0, nextSubtotal + nextDelivery - nextDiscount);
+      }
+    }
     if (Object.keys(values).length > 0) {
       await tx.update(schema.orders).set(values).where(eq(schema.orders.id, id));
     }
     if (patch.items !== undefined) {
       await tx.delete(schema.orderItems).where(eq(schema.orderItems.orderId, id));
       if (patch.items.length > 0) {
+        const normalizedImages = await Promise.all(
+          patch.items.map((item) => (item.image ? persistDataUrlImage(item.image) : Promise.resolve(null))),
+        );
         await tx.insert(schema.orderItems).values(
-          patch.items.map((item) => ({
+          patch.items.map((item, idx) => ({
             orderId: id,
             productId: item.id || null,
             name: item.name,
             price: item.price,
             quantity: item.quantity,
-            image: item.image ?? null,
+            image: normalizedImages[idx] ?? null,
           })),
         );
       }

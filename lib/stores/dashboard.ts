@@ -114,15 +114,23 @@ export async function saveProductGroup(
   }));
 
   try {
-    const createdIds = await productActions.saveProductGroup(items, deleteIds);
-    if (createdIds.length > 0) {
-      const createdMap = new Map(createdIds.map((c) => [c.tempId, c]));
+    const savedRows = await productActions.saveProductGroup(items, deleteIds);
+    if (savedRows.length > 0) {
+      const savedMap = new Map(savedRows.map((c) => [c.matchId, c]));
       dashboardStore.set((s) => ({
         ...s,
         products: s.products.map((p) => {
-          const created = createdMap.get(p.id);
-          return created
-            ? { ...p, id: created.realId, slug: created.slug, variantGroup: created.variantGroup }
+          const saved = savedMap.get(p.id);
+          return saved
+            ? {
+                ...p,
+                id: saved.realId,
+                slug: saved.slug,
+                variantGroup: saved.variantGroup,
+                image: saved.image,
+                images: saved.images,
+                reviews: saved.reviews,
+              }
             : p;
         }),
       }));

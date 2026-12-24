@@ -4,6 +4,7 @@ import { and, eq, inArray, ne } from "drizzle-orm";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
+import { persistDataUrlImage } from "@/lib/media-storage";
 import { revalidateStorefrontProducts } from "@/lib/revalidate-storefront";
 import { SHARED_VARIANT_FIELDS, type AdminProduct } from "@/lib/types";
 
@@ -51,9 +52,29 @@ function toRow(p: AdminProduct) {
   };
 }
 
+async function normalizeProductMedia(p: AdminProduct): Promise<AdminProduct> {
+  const rawImages = p.images ?? (p.image ? [p.image] : []);
+  const images = await Promise.all(rawImages.map((src) => persistDataUrlImage(src)));
+  const reviews = p.reviews
+    ? await Promise.all(
+        p.reviews.map(async (r) => ({
+          ...r,
+          image: r.image ? await persistDataUrlImage(r.image) : r.image,
+        })),
+      )
+    : p.reviews;
+  return {
+    ...p,
+    image: images[0] ?? p.image,
+    images,
+    reviews,
+  };
+}
+
 export async function createProduct(product: AdminProduct) {
   await requireAccess("products");
-  const [res] = await db.insert(schema.products).values(toRow(product));
+  const normalized = await normalizeProductMedia(product);
+  const [res] = await db.insert(schema.products).values(toRow(normalized));
   await revalidateStorefrontProducts();
   return Number(res.insertId);
 }
@@ -69,8 +90,12 @@ export async function patchProduct(id: number, patch: Partial<AdminProduct>) {
   if (patch.category !== undefined) values.category = patch.category;
   if (patch.sellingPrice !== undefined) values.sellingPrice = patch.sellingPrice;
   if (patch.purchasePrice !== undefined) values.purchasePrice = patch.purchasePrice;
-  if (patch.images !== undefined) values.images = patch.images;
-  if (patch.image !== undefined && patch.images === undefined) values.images = [patch.image];
+  if (patch.images !== undefined) {
+    values.images = await Promise.all(patch.images.map((src) => persistDataUrlImage(src)));
+  }
+  if (patch.image !== undefined && patch.images === undefined) {
+    values.images = [await persistDataUrlImage(patch.image)];
+  }
   if (patch.description !== undefined) values.description = patch.description.split("\n").filter(Boolean);
   if (patch.code !== undefined) values.code = patch.code;
   if (patch.variantLabel !== undefined) values.variantLabel = patch.variantLabel || null;
@@ -89,8 +114,14 @@ export async function patchProduct(id: number, patch: Partial<AdminProduct>) {
   if (patch.internalNotes !== undefined) values.internalNotes = patch.internalNotes;
   if (patch.returnPolicy !== undefined) values.returnPolicy = patch.returnPolicy;
   if (patch.reviews !== undefined) {
-    values.reviews = patch.reviews;
-    const valid = patch.reviews.filter((r) => r.name.trim().length > 0);
+    const normalizedReviews = await Promise.all(
+      patch.reviews.map(async (r) => ({
+        ...r,
+        image: r.image ? await persistDataUrlImage(r.image) : r.image,
+      })),
+    );
+    values.reviews = normalizedReviews;
+    const valid = normalizedReviews.filter((r) => r.name.trim().length > 0);
     values.reviewCount = valid.length;
     if (valid.length > 0) {
       values.rating = Math.round((valid.reduce((sum, r) => sum + r.rating, 0) / valid.length) * 10) / 10;
@@ -139,14 +170,28 @@ export async function saveProductGroup(
   deleteIds: number[],
 ) {
   await requireAccess("products");
-  const createdIds: { tempId: number; realId: number; slug: string; variantGroup: string }[] = [];
+  const normalizedItems = await Promise.all(
+    items.map(async (entry) => ({
+      existingId: entry.existingId,
+      product: await normalizeProductMedia(entry.product),
+    })),
+  );
+  const savedRows: {
+    matchId: number;
+    realId: number;
+    slug: string;
+    variantGroup: string;
+    image: string;
+    images: string[];
+    reviews: AdminProduct["reviews"];
+  }[] = [];
 
   await db.transaction(async (tx) => {
-    const isBrandNewGroup = items.length > 0 && items.every((entry) => entry.existingId == null);
+    const isBrandNewGroup = normalizedItems.length > 0 && normalizedItems.every((entry) => entry.existingId == null);
     let existingSlugs: Set<string> | null = null;
     let uniqueNewGroup: string | null = null;
 
-    if (items.some((entry) => entry.existingId == null)) {
+    if (normalizedItems.some((entry) => entry.existingId == null)) {
       const existing = await tx
         .select({ slug: schema.products.slug, variantGroup: schema.products.variantGroup })
         .from(schema.products);
@@ -158,10 +203,11 @@ export async function saveProductGroup(
           takenGroups.add(r.slug);
           if (r.variantGroup) takenGroups.add(r.variantGroup);
         }
-        const baseGroup = (items[0]!.product.variantGroup || items[0]!.product.slug || `product-${Date.now()}`).slice(
-          0,
-          64,
-        );
+        const baseGroup = (
+          normalizedItems[0]!.product.variantGroup ||
+          normalizedItems[0]!.product.slug ||
+          `product-${Date.now()}`
+        ).slice(0, 64);
         let candidate = baseGroup;
         let g = 2;
         while (takenGroups.has(candidate)) {
@@ -172,7 +218,7 @@ export async function saveProductGroup(
       }
     }
 
-    for (const entry of items) {
+    for (const entry of normalizedItems) {
       const row = toRow(entry.product);
       if (uniqueNewGroup) {
         row.variantGroup = uniqueNewGroup;
@@ -191,13 +237,25 @@ export async function saveProductGroup(
 
       if (entry.existingId != null) {
         await tx.update(schema.products).set(row).where(eq(schema.products.id, entry.existingId));
+        savedRows.push({
+          matchId: entry.existingId,
+          realId: entry.existingId,
+          slug: row.slug,
+          variantGroup: row.variantGroup,
+          image: row.images[0] ?? "/images/product-thumb-1.png",
+          images: row.images,
+          reviews: row.reviews ?? undefined,
+        });
       } else {
         const [res] = await tx.insert(schema.products).values(row);
-        createdIds.push({
-          tempId: entry.product.id,
+        savedRows.push({
+          matchId: entry.product.id,
           realId: Number(res.insertId),
           slug: row.slug,
           variantGroup: row.variantGroup,
+          image: row.images[0] ?? "/images/product-thumb-1.png",
+          images: row.images,
+          reviews: row.reviews ?? undefined,
         });
       }
     }
@@ -207,7 +265,7 @@ export async function saveProductGroup(
   });
 
   await revalidateStorefrontProducts();
-  return createdIds;
+  return savedRows;
 }
 
 export async function removeProduct(id: number) {

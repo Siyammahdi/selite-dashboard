@@ -116,6 +116,7 @@ export type AdminOrder = {
   notes?: string;
   items: OrderItem[];
   subtotal: number;
+  discount?: number;
   deliveryCharge: number;
 };
 

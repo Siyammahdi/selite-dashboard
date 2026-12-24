@@ -4,17 +4,19 @@ import { eq } from "drizzle-orm";
 import { requireAccess } from "@/lib/auth";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
+import { persistDataUrlImage } from "@/lib/media-storage";
 import { revalidateStorefrontProducts } from "@/lib/revalidate-storefront";
 import type { ProductCategory } from "@/lib/types";
 
 export async function createCategory(category: ProductCategory) {
   await requireAccess("products");
+  const image = category.image ? await persistDataUrlImage(category.image) : null;
   await db.insert(schema.categories).values({
     slug: category.slug,
     name: category.name,
     mainCategory: category.mainCategory,
     description: category.description ?? null,
-    image: category.image ?? null,
+    image,
     active: category.active,
     internalNotes: category.internalNotes ?? null,
   });
@@ -27,7 +29,7 @@ export async function patchCategory(slug: string, patch: Partial<ProductCategory
   if (patch.name !== undefined) values.name = patch.name;
   if (patch.mainCategory !== undefined) values.mainCategory = patch.mainCategory;
   if (patch.description !== undefined) values.description = patch.description;
-  if (patch.image !== undefined) values.image = patch.image;
+  if (patch.image !== undefined) values.image = patch.image ? await persistDataUrlImage(patch.image) : null;
   if (patch.active !== undefined) values.active = patch.active;
   if (patch.internalNotes !== undefined) values.internalNotes = patch.internalNotes;
 

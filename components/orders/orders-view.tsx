@@ -18,7 +18,7 @@ import { updateOrderStatus, useDashboard } from "@/lib/stores/dashboard";
 import { pushToast } from "@/lib/stores/ui";
 import type { OrderStatus } from "@/lib/types";
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 12;
 const ALL = "All";
 
 export function OrdersView() {
@@ -127,6 +127,9 @@ export function OrdersView() {
                     phone: o.phone,
                     email: o.email ?? "",
                     category: o.category,
+                    subtotal: o.subtotal,
+                    deliveryCharge: o.deliveryCharge,
+                    discount: o.discount ?? 0,
                     amount: o.amount,
                     courier: o.courier,
                     status: o.status,

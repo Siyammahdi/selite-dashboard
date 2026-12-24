@@ -399,10 +399,20 @@ type NumberInputProps = {
   required?: boolean;
   error?: string;
   min?: number;
+  placeholder?: string;
   className?: string;
 };
 
-export function NumberInput({ label, value, onChange, required, error, min, className }: NumberInputProps) {
+export function NumberInput({
+  label,
+  value,
+  onChange,
+  required,
+  error,
+  min,
+  placeholder,
+  className,
+}: NumberInputProps) {
   const id = useId();
   return (
     <FieldShell label={label} required={required} error={error} className={className} htmlFor={id}>
@@ -411,6 +421,7 @@ export function NumberInput({ label, value, onChange, required, error, min, clas
         type="number"
         min={min}
         value={value}
+        placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         className={`${fieldClass} [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
       />
